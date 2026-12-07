@@ -48,7 +48,25 @@ window.__ModuleLoader__.load({
     const SPEED_STEP = 0.1
     // Defaults dialled in against the real theme: 2.2x speech, a 20px pure-white
     // speaker. A stored choice always wins over these.
-    const DEFAULT_SETTINGS = { auto: true, provider: 'auto', voice: 'auto', speed: 2.2, iconSize: 20, iconColor: 'white', readCode: false, readTable: false }
+    const DEFAULT_SETTINGS = { auto: true, provider: 'deepseek', voice: 'auto', speed: 1.1, iconSize: 20, iconColor: 'white', readCode: true, readTable: true }
+    // readaloud-defaults:start（dsh/patch/readaloud-settings-patch.py 生成，勿手改）
+    // 一次性迁移：旧默认（2.2x / 不读代码 / 不读表格 / auto 引擎）在浏览器里已存过设置时
+    // 会盖住新默认，这里只在「仍是旧默认」时清掉它；用户手动改过的不动。
+    try {
+      const 迁移键 = 'dsh-readaloud/defaults/deepseek-1.1x'
+      if (!window.localStorage.getItem(迁移键)) {
+        const 原文 = window.localStorage.getItem(SETTINGS_KEY)
+        if (原文) {
+          let 旧 = null
+          try { 旧 = JSON.parse(原文) } catch {}
+          if (旧 && 旧.speed === 2.2 && 旧.readCode === false && 旧.readTable === false && 旧.provider === 'auto') {
+            window.localStorage.removeItem(SETTINGS_KEY)
+          }
+        }
+        window.localStorage.setItem(迁移键, '1')
+      }
+    } catch {}
+    // readaloud-defaults:end
     // Prompts handed to the user for a fresh session. The model prompt makes the
     // next agent interview the user first (local or online? do you know the path,
     // or should I scan the disk?) instead of guessing. The debug prompt says fix
@@ -493,6 +511,13 @@ window.__ModuleLoader__.load({
       return /^(en|ja|ko|fr|de|es)-/.test(resolved) ? SAMPLE_EN : SAMPLE_ZH
     }
     let generation = 0
+    // readaloud-resume:start —— 停止后续读的状态（dsh/patch/readaloud-resume-patch.py 注入）
+    let 续读快照 = null
+    let 当前块索引 = 0
+    let 当前上下文 = null
+    /** 该消息是否有一段可续读的暂停快照。 */
+    const 待续快照匹配 = (messageId) => !!(续读快照 && 续读快照.messageId === messageId)
+    // readaloud-resume:end
     let audio = null
     let objectUrls = []
     let warmed = false
@@ -517,6 +542,19 @@ window.__ModuleLoader__.load({
     }
     /** Stop whatever is playing and retire the in-flight synthesis. */
     function halt() {
+      // 停止前记录续读位置：只在真的在播/准备中、且有当前上下文时记录；
+      // 读完或没有上下文时清空，避免拿旧快照误续读。
+      if (engine.messageId && (engine.status === 'playing' || engine.status === 'preparing') && 当前上下文) {
+        续读快照 = {
+          messageId: 当前上下文.messageId,
+          text: 当前上下文.text,
+          voice: 当前上下文.voice,
+          provider: 当前上下文.provider,
+          speed: 当前上下文.speed,
+          index: 当前块索引,
+          time: audio && Number.isFinite(audio.currentTime) ? audio.currentTime : 0,
+        }
+      }
       generation += 1
       if (pending) {
         try {
@@ -570,7 +608,7 @@ window.__ModuleLoader__.load({
      * @param {number} expected generation this playback belongs to.
      * @returns {Promise<void>}
      */
-    function playUrl(url, speed, expected) {
+    function playUrl(url, speed, expected, startTime) {
       return new Promise((resolve) => {
         let done = false
         const finish = () => {
@@ -580,6 +618,12 @@ window.__ModuleLoader__.load({
         }
         const element = new Audio(url)
         audio = element
+        if (typeof startTime === 'number' && startTime > 0) {
+          // 元数据就绪才能 seek；只挂一次，避免反复设置。
+          element.addEventListener('loadedmetadata', () => {
+            try { element.currentTime = startTime } catch {}
+          }, { once: true })
+        }
         element.preservesPitch = true
         try {
           element.playbackRate = speed
@@ -642,6 +686,13 @@ window.__ModuleLoader__.load({
       const provider = catalog.rows.length ? activeProvider(settings).id : 'auto'
       const speed = options && typeof options.speed === 'number' ? options.speed : settings.speed
       const chunks = chunkText(text)
+      const 待续 = 续读快照
+      const 续读 = !!(待续 && 待续.messageId === messageId)
+      const 起始块 = 续读 ? Math.min(待续.index || 0, Math.max(0, chunks.length - 1)) : 0
+      const 起始时间 = 续读 ? (待续.time || 0) : 0
+      if (!续读) 续读快照 = null
+      当前上下文 = { messageId, text, voice, provider, speed }
+      当前块索引 = 起始块
       const controller = new AbortController()
       pending = controller
       updateEngine({ status: 'preparing', messageId, error: '' })
@@ -652,15 +703,19 @@ window.__ModuleLoader__.load({
         return promise
       }
       try {
-        let next = startChunk(chunks[0])
-        for (let index = 0; index < chunks.length; index += 1) {
+        let next = startChunk(chunks[起始块])
+        for (let index = 起始块; index < chunks.length; index += 1) {
           const url = await next
           if (expected !== generation) return
+          当前块索引 = index
           if (index + 1 < chunks.length) next = startChunk(chunks[index + 1])
-          await playUrl(url, speed, expected)
+          await playUrl(url, speed, expected, index === 起始块 ? 起始时间 : 0)
           if (expected !== generation) return
         }
-        if (expected === generation) updateEngine({ status: 'idle', messageId: null })
+        if (expected === generation) {
+          updateEngine({ status: 'idle', messageId: null })
+          续读快照 = null
+        }
       } catch (error) {
         if (expected !== generation) return
         const message = error instanceof Error ? error.message : String(error)
@@ -842,6 +897,7 @@ window.__ModuleLoader__.load({
           disabled: !text && !busy,
           onClick: () => {
             if (busy) halt()
+            else if (待续快照匹配(props.messageId)) void speak(props.messageId, text, { __resume: true })
             else void speak(props.messageId, text)
           },
         },
