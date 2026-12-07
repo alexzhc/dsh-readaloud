@@ -123,9 +123,28 @@ window.__ModuleLoader__.load({
       return `${speed.toFixed(1)}×`
     }
     const STYLE = `
-.dsr-settings-section{display:flex;flex-direction:column;gap:12px;max-width:720px;color:var(--dsw-alias-label-primary)}
-.dsr-settings-title{margin:0;font-size:18px;font-weight:600}
-.dsr-settings-intro{margin:0;font-size:13px;color:var(--dsw-alias-label-tertiary)}
+.dsr-settings-section{display:flex;flex-direction:column;width:100%;max-width:720px;color:var(--dsw-alias-label-primary)}
+.dsr-settings-title{margin:0 0 4px;font-size:18px;font-weight:600;line-height:24px}
+.dsr-settings-intro{margin:0 0 8px;font-size:13px;line-height:20px;color:var(--dsw-alias-label-tertiary)}
+.dsr-set-row{border-bottom:.5px solid var(--dsw-alias-border-l2);justify-content:space-between;align-items:center;gap:24px;padding:16px 0;display:flex}
+.dsr-set-row:last-child{border-bottom:none}
+.dsr-set-row-text{display:flex;flex-direction:column;gap:4px;min-width:0}
+.dsr-set-row-title{font-size:14px;line-height:20px}
+.dsr-set-row-desc{color:var(--dsw-alias-label-secondary);font-size:12px;line-height:18px}
+.dsr-set-row-control{flex:none;display:flex;align-items:center}
+.dsr-set-toggle{position:relative;width:40px;height:22px;border:0;background:transparent;padding:0;cursor:pointer;flex:none}
+.dsr-set-toggle-track{position:absolute;inset:0;border-radius:999px;background:var(--dsw-alias-border-l2);transition:background .16s}
+.dsr-set-toggle-knob{position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:transform .16s}
+.dsr-set-toggle[aria-checked="true"] .dsr-set-toggle-track{background:var(--dsw-alias-state-business-primary)}
+.dsr-set-toggle[aria-checked="true"] .dsr-set-toggle-knob{transform:translateX(18px)}
+.dsr-set-toggle:focus-visible{outline:2px solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:2px}
+.dsr-set-select{height:34px;max-width:240px;padding:0 12px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-3);font:inherit;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-primary);cursor:pointer}
+.dsr-set-select:focus-visible{outline:none;border-color:var(--dsw-alias-state-business-primary)}
+.dsr-set-range{width:200px;accent-color:var(--dsw-alias-state-business-primary)}
+.dsr-set-btns{display:inline-flex;gap:8px}
+.dsr-set-btn{height:32px;padding:0 14px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-3);font:inherit;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-primary);cursor:pointer}
+.dsr-set-btn:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.dsr-set-btn:disabled{color:var(--dsw-alias-label-tertiary);cursor:default}
 .dsr-action{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:calc(28px + var(--dsh-content-font-delta,0px));height:calc(28px + var(--dsh-content-font-delta,0px));padding:0;border:none;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer}
 .dsr-action svg{width:calc(15px + var(--dsh-content-font-delta,0px));height:calc(15px + var(--dsh-content-font-delta,0px))}
 @media (hover:hover){.dsr-action:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary)}}
@@ -781,10 +800,7 @@ window.__ModuleLoader__.load({
       const state = useChannel('engine')
       const current = useChannel('settings')
       const busy = state.messageId === props.messageId && (state.status === 'preparing' || state.status === 'playing')
-      const [open, setOpen] = useState(false)
       const buttonRef = useRef(null)
-      const panelRef = useRef(null)
-      const [spot, setSpot] = useState(null)
       // Only the newest answer owns the menu and the auto-read trigger, so the
       // arrow appears once (at the end of the conversation) and the effects do
       // not multiply with every message in the transcript.
@@ -812,60 +828,7 @@ window.__ModuleLoader__.load({
         const timer = window.setTimeout(() => updateEngine({ error: '' }), 9000)
         return () => window.clearTimeout(timer)
       }, [state.error])
-      useEffect(() => {
-        if (!open) {
-          setSpot(null)
-          return undefined
-        }
-        const place = () => {
-          const anchor = buttonRef.current
-          if (!anchor || !anchor.isConnected) {
-            setOpen(false)
-            return
-          }
-          const panel = panelRef.current
-          const rect = anchor.getBoundingClientRect()
-          const width = panel ? panel.offsetWidth || 264 : 264
-          const height = panel ? panel.offsetHeight || 268 : 268
-          const left = Math.min(Math.max(8, rect.right - width), Math.max(8, window.innerWidth - width - 8))
-          const above = window.innerHeight - rect.top + 8
-          const bottom =
-            above + height <= window.innerHeight - 8
-              ? above
-              : Math.max(8, window.innerHeight - rect.bottom - 8 - height)
-          setSpot({ left, bottom })
-        }
-        place()
-        const onPointerDown = (event) => {
-          const target = event.target
-          if (!target || typeof target.closest !== 'function') return
-          if (target.closest('.dsr-panel') || target.closest('.dsr-actwrap')) return
-          setOpen(false)
-        }
-        const onKeyDown = (event) => {
-          if (event.key === 'Escape') setOpen(false)
-        }
-        window.addEventListener('resize', place)
-        document.addEventListener('scroll', place, true)
-        document.addEventListener('pointerdown', onPointerDown, true)
-        document.addEventListener('keydown', onKeyDown)
-        return () => {
-          window.removeEventListener('resize', place)
-          document.removeEventListener('scroll', place, true)
-          document.removeEventListener('pointerdown', onPointerDown, true)
-          document.removeEventListener('keydown', onKeyDown)
-        }
-      }, [open])
-      const toggleAuto = () => {
-        const next = !current.auto
-        updateSettings({ auto: next })
-        if (next) {
-          const latest = latestKey ? latestKey.split('\u0000')[0] : ''
-          if (latest) spoken.add(latest)
-        } else halt()
-      }
       const label = busy ? '停止朗读' : text ? '朗读这条回答' : '这条回答没有可朗读的文字'
-      const panel = open && isLatest ? h(ReadAloudPanel, { panelRef, position: spot, onToggleAuto: toggleAuto }) : null
       // The host renders the branch button AFTER the whole assistant-actions slot,
       // so no slot order can put us behind it. Move our own node into a holder that
       // sits between the branch button and the clock instead.
@@ -906,31 +869,15 @@ window.__ModuleLoader__.load({
         },
         h(SpeakerGlyph, { active: busy }),
       )
-      const arrow = isLatest
-        ? h(
-            'button',
-            {
-              type: 'button',
-              className: 'dsr-arrow',
-              title: '音色、语速与引擎',
-              'aria-label': '打开朗读菜单',
-              'aria-expanded': open,
-              onClick: () => setOpen((value) => !value),
-            },
-            h('span', { className: 'dsr-arrow-glyph' }),
-          )
-        : null
-      const panelNode = panel && createPortal ? createPortal(panel, document.body) : panel
       if (holder) {
         return h(
           React.Fragment,
           null,
           h('span', { className: 'dsr-anchor', ref: wrapRef }),
-          createPortal(h('span', { className: 'dsr-actwrap' }, glyph, arrow), holder),
-          panelNode,
+          createPortal(h('span', { className: 'dsr-actwrap' }, glyph), holder),
         )
       }
-      return h('span', { className: 'dsr-actwrap', ref: wrapRef }, glyph, arrow, panelNode)
+      return h('span', { className: 'dsr-actwrap', ref: wrapRef }, glyph)
     }
     /** The panel body: auto-read switch, engine, voice, speed, sample and status. */
     function ReadAloudPanel(props) {
@@ -1179,6 +1126,102 @@ window.__ModuleLoader__.load({
         state.error ? h('div', { className: 'dsr-error', role: 'status' }, state.error) : null,
       )
     }
+    /**
+     * 设置页「朗读」：行式排版，对齐 DSH「通用」设置（title 14px + desc 12px + 右侧控件 + 分割线）。
+     */
+    function ReadAloudSettingsSection() {
+      const current = useChannel('settings')
+      const state = useChannel('engine')
+      const busy = state.status === 'preparing' || state.status === 'playing'
+      const providers = usableProviders(current)
+      const voices = providerVoices(current)
+      const voiceHint = (voices.find((voice) => voice.id === current.voice) || voices[0] || { hint: '' }).hint
+
+      const Row = ({ title, desc, children }) =>
+        h(
+          'div',
+          { className: 'dsr-set-row' },
+          h(
+            'div',
+            { className: 'dsr-set-row-text' },
+            h('div', { className: 'dsr-set-row-title' }, title),
+            desc ? h('div', { className: 'dsr-set-row-desc' }, desc) : null,
+          ),
+          h('div', { className: 'dsr-set-row-control' }, children),
+        )
+
+      const Toggle = ({ checked, onToggle, label }) =>
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'dsr-set-toggle',
+            role: 'switch',
+            'aria-checked': checked,
+            'aria-label': label,
+            onClick: onToggle,
+          },
+          h('span', { className: 'dsr-set-toggle-track' }),
+          h('span', { className: 'dsr-set-toggle-knob' }),
+        )
+
+      const Select = ({ value, onChange, label, options }) =>
+        h(
+          'select',
+          {
+            className: 'dsr-set-select',
+            value,
+            'aria-label': label,
+            onChange: (event) => onChange(event.target.value),
+          },
+          options.map((opt) => h('option', { key: opt.id, value: opt.id }, opt.label)),
+        )
+
+      return h(
+        'section',
+        { className: 'dsr-settings-section', 'aria-label': '朗读设置' },
+        h('h2', { className: 'dsr-settings-title' }, '朗读'),
+        h('p', { className: 'dsr-settings-intro' }, '把每条新回答读出来：自动朗读、引擎、音色、语速，可读代码块与表格。'),
+        h(Row, { title: '自动朗读', desc: '每条新回答写完就念，点一下关掉' },
+          h(Toggle, { checked: current.auto, onToggle: () => updateSettings({ auto: !current.auto }), label: '自动朗读' })),
+        providers.length > 1
+          ? h(Row, { title: '引擎', desc: '文本转语音引擎' },
+              h(Select, {
+                value: current.provider,
+                onChange: (value) => updateSettings({ provider: value }),
+                label: '引擎',
+                options: providers.map((pp) => ({ id: pp.id, label: pp.label })),
+              }))
+          : null,
+        h(Row, { title: '音色', desc: voiceHint },
+          h(Select, {
+            value: current.voice,
+            onChange: (value) => updateSettings({ voice: value }),
+            label: '音色',
+            options: voices.map((vv) => ({ id: vv.id, label: vv.hint ? `${vv.label} — ${vv.hint}` : vv.label })),
+          })),
+        h(Row, { title: '语速', desc: `当前 ${formatSpeed(current.speed)}` },
+          h('input', {
+            className: 'dsr-set-range',
+            type: 'range',
+            min: SPEED_MIN,
+            max: SPEED_MAX,
+            step: SPEED_STEP,
+            value: String(current.speed),
+            'aria-label': '语速',
+            onChange: (event) => updateSettings({ speed: clampSpeed(event.target.value) }),
+          })),
+        h(Row, { title: '读代码块', desc: '连 ``` 里的代码、行内代码也念出来' },
+          h(Toggle, { checked: current.readCode, onToggle: () => updateSettings({ readCode: !current.readCode }), label: '读代码块' })),
+        h(Row, { title: '读表格', desc: '表格按行念，单元格之间用逗号隔开' },
+          h(Toggle, { checked: current.readTable, onToggle: () => updateSettings({ readTable: !current.readTable }), label: '读表格' })),
+        h(Row, { title: '试听', desc: '先听一句再调' },
+          h('span', { className: 'dsr-set-btns' },
+            busy ? h('button', { type: 'button', className: 'dsr-set-btn', onClick: () => halt() }, '停止') : null,
+            h('button', { type: 'button', className: 'dsr-set-btn', onClick: () => void speak('sample', sampleFor(current.voice)) }, '试听'))),
+        state.error ? h('div', { className: 'dsr-error', role: 'status' }, state.error) : null,
+      )
+    }
     /** @param {any} props */
     function ActionSpeaker(props) {
       return h(SlotBoundary, null, h(ReadAloudAction, props))
@@ -1270,7 +1313,7 @@ window.__ModuleLoader__.load({
           try {
             return ctx.slots.register(
               { name: 'settings.section', id: 'readaloud', order: 80, label: () => '朗读' },
-              (props) => h(ReadAloudPanel, { ...props, section: true }),
+              () => h(ReadAloudSettingsSection),
             )
           } catch {
             return undefined
