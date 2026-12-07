@@ -123,6 +123,7 @@ window.__ModuleLoader__.load({
       return `${speed.toFixed(1)}×`
     }
     const STYLE = `
+.dsr-settings-section{display:flex;flex-direction:column;gap:14px;max-width:560px}
 .dsr-action{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:calc(28px + var(--dsh-content-font-delta,0px));height:calc(28px + var(--dsh-content-font-delta,0px));padding:0;border:none;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer}
 .dsr-action svg{width:calc(15px + var(--dsh-content-font-delta,0px));height:calc(15px + var(--dsh-content-font-delta,0px))}
 @media (hover:hover){.dsr-action:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary)}}
@@ -1013,19 +1014,22 @@ window.__ModuleLoader__.load({
         readingRow('readCode', '读代码块', '连 ``` 里的代码、行内代码也念出来'),
         readingRow('readTable', '读表格', '表格按行念，单元格之间用逗号隔开'),
       ]
+      const 设置页 = props.section === true
       return h(
         'div',
-        {
-          className: 'dsr-panel',
-          role: 'dialog',
-          'aria-label': '朗读设置',
-          ref: props.panelRef,
-          style: {
-            left: spot ? spot.left : 0,
-            bottom: spot ? spot.bottom : 0,
-            visibility: spot ? 'visible' : 'hidden',
-          },
-        },
+        设置页
+          ? { className: 'dsr-settings-section', 'aria-label': '朗读设置' }
+          : {
+              className: 'dsr-panel',
+              role: 'dialog',
+              'aria-label': '朗读设置',
+              ref: props.panelRef,
+              style: {
+                left: spot ? spot.left : 0,
+                bottom: spot ? spot.bottom : 0,
+                visibility: spot ? 'visible' : 'hidden',
+              },
+            },
         h(
           'div',
           { className: 'dsr-row' },
@@ -1037,7 +1041,7 @@ window.__ModuleLoader__.load({
               role: 'switch',
               'aria-checked': current.auto,
               title: current.auto ? '每条新回答写完就念，点一下关掉' : '点一下，每条新回答写完就念',
-              onClick: () => props.onToggleAuto(),
+              onClick: () => (typeof props.onToggleAuto === 'function' ? props.onToggleAuto() : updateSettings({ auto: !current.auto })),
             },
             h('span', { className: 'dsr-knob' }),
             h('span', null, '自动朗读'),
@@ -1259,6 +1263,17 @@ window.__ModuleLoader__.load({
               ActionSpeaker,
             )
             return handle
+          } catch {
+            return undefined
+          }
+        })
+        // 设置页「朗读」：复用朗读面板的配置项（More→设置→朗读），不再只藏在聊天页喇叭浮层里。
+        ctx.slots.inject('settings.section', () => {
+          try {
+            return ctx.slots.register(
+              { name: 'settings.section', id: 'readaloud', order: 80, label: () => '朗读' },
+              (props) => h(ReadAloudPanel, { ...props, section: true }),
+            )
           } catch {
             return undefined
           }
