@@ -123,7 +123,9 @@ window.__ModuleLoader__.load({
       return `${speed.toFixed(1)}×`
     }
     const STYLE = `
-.dsr-settings-section{display:flex;flex-direction:column;gap:14px;max-width:560px}
+.dsr-settings-section{display:flex;flex-direction:column;gap:12px;max-width:720px;color:var(--dsw-alias-label-primary)}
+.dsr-settings-title{margin:0;font-size:18px;font-weight:600}
+.dsr-settings-intro{margin:0;font-size:13px;color:var(--dsw-alias-label-tertiary)}
 .dsr-action{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:calc(28px + var(--dsh-content-font-delta,0px));height:calc(28px + var(--dsh-content-font-delta,0px));padding:0;border:none;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer}
 .dsr-action svg{width:calc(15px + var(--dsh-content-font-delta,0px));height:calc(15px + var(--dsh-content-font-delta,0px))}
 @media (hover:hover){.dsr-action:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary)}}
@@ -1029,6 +1031,16 @@ window.__ModuleLoader__.load({
                 visibility: spot ? 'visible' : 'hidden',
               },
             },
+        ...(设置页
+          ? [
+              h('h2', { key: 'readaloud-title', className: 'dsr-settings-title' }, '朗读'),
+              h(
+                'p',
+                { key: 'readaloud-intro', className: 'dsr-settings-intro' },
+                '把每条新回答读出来：自动朗读、引擎、音色、语速，可读代码块与表格。',
+              ),
+            ]
+          : []),
         h(
           'div',
           { className: 'dsr-row' },
@@ -1259,6 +1271,34 @@ window.__ModuleLoader__.load({
             return ctx.slots.register(
               { name: 'settings.section', id: 'readaloud', order: 80, label: () => '朗读' },
               (props) => h(ReadAloudPanel, { ...props, section: true }),
+            )
+          } catch {
+            return undefined
+          }
+        })
+        // 设置页导航图标：麦克风（覆盖 navIcon 的默认齿轮）
+        ctx.slots.inject('settings.section.icon', () => {
+          try {
+            return ctx.slots.register(
+              { name: 'settings.section.icon', id: 'readaloud' },
+              () =>
+                h(
+                  'svg',
+                  {
+                    width: 16,
+                    height: 16,
+                    viewBox: '0 0 24 24',
+                    fill: 'none',
+                    stroke: 'currentColor',
+                    strokeWidth: 2,
+                    strokeLinecap: 'round',
+                    strokeLinejoin: 'round',
+                    'aria-hidden': 'true',
+                  },
+                  h('path', { d: 'M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z' }),
+                  h('path', { d: 'M19 10v2a7 7 0 0 1-14 0v-2' }),
+                  h('path', { d: 'M12 19v3' }),
+                ),
             )
           } catch {
             return undefined
