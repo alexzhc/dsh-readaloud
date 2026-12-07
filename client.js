@@ -28,6 +28,12 @@ window.__ModuleLoader__.load({
     // Bound in apply() from the workspace service: opens a new session whose
     // composer already holds the prompt. Null when that service is unavailable.
     let openNewSession = null
+    // DSH 原生 Tooltip（与「在新对话中分支」同款弹层）；不可用时回退浏览器原生 title。
+    let Tooltip = null
+    try {
+      const primitives = require('@deepseek-ai/dsh-client-ui-primitives')
+      Tooltip = primitives && primitives.Tooltip ? primitives.Tooltip : null
+    } catch {}
     const BASE = '/dsh-readaloud'
     const SETTINGS_KEY = 'dsh-readaloud/settings/v1'
     const BOOT_AT = Date.now()
@@ -867,13 +873,13 @@ window.__ModuleLoader__.load({
           slot.remove()
         }
       }, [])
-      const glyph = h(
+      const glyphButton = h(
         'button',
         {
           type: 'button',
           className: 'dsr-action',
           ref: buttonRef,
-          title: label,
+          ...(Tooltip ? {} : { title: label }),
           'aria-label': label,
           'aria-pressed': busy,
           'data-busy': busy ? '' : undefined,
@@ -886,6 +892,8 @@ window.__ModuleLoader__.load({
         },
         h(SpeakerGlyph, { active: busy }),
       )
+      // 提示弹层用 DSH 原生 Tooltip（与「在新对话中分支」一致），不可用时退回原生 title。
+      const glyph = Tooltip ? h(Tooltip, { label, side: 'bottom' }, glyphButton) : glyphButton
       if (holder) {
         return h(
           React.Fragment,
