@@ -50,17 +50,25 @@ window.__ModuleLoader__.load({
     // speaker. A stored choice always wins over these.
     const DEFAULT_SETTINGS = { auto: true, provider: 'deepseek', voice: 'auto', speed: 1.1, iconSize: 20, iconColor: 'white', readCode: true, readTable: true }
     // readaloud-defaults:start（dsh/patch/readaloud-settings-patch.py 生成，勿手改）
-    // 一次性迁移：旧默认（2.2x / 不读代码 / 不读表格 / auto 引擎）在浏览器里已存过设置时
-    // 会盖住新默认，这里只在「仍是旧默认」时清掉它；用户手动改过的不动。
+    // 一次性迁移：旧默认引擎是 auto（按可用性自动选），这里统一强制为 deepseek，
+    // 保证默认 DeepSeek TTS；旧的 2.2x/不读代码/不读表格 若仍是整组旧默认则换成新默认。
+    // 用户手动改过的其他字段保留。
     try {
-      const 迁移键 = 'dsh-readaloud/defaults/deepseek-1.1x'
+      const 迁移键 = 'dsh-readaloud/defaults/deepseek-forced'
       if (!window.localStorage.getItem(迁移键)) {
         const 原文 = window.localStorage.getItem(SETTINGS_KEY)
         if (原文) {
           let 旧 = null
           try { 旧 = JSON.parse(原文) } catch {}
-          if (旧 && 旧.speed === 2.2 && 旧.readCode === false && 旧.readTable === false && 旧.provider === 'auto') {
-            window.localStorage.removeItem(SETTINGS_KEY)
+          if (旧 && typeof 旧 === 'object') {
+            // 整组仍是旧默认 → 直接清掉，改用新默认（deepseek/1.1x/读代码表格）
+            if (旧.speed === 2.2 && 旧.readCode === false && 旧.readTable === false) {
+              window.localStorage.removeItem(SETTINGS_KEY)
+            } else if (旧.provider === 'auto') {
+              // 只把旧默认引擎 auto 改成 deepseek，其余用户设置保留
+              旧.provider = 'deepseek'
+              window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(旧))
+            }
           }
         }
         window.localStorage.setItem(迁移键, '1')
@@ -1252,7 +1260,8 @@ window.__ModuleLoader__.load({
         next.voice = saved.voice
       }
       if (typeof saved.provider === 'string' && /^[a-z][a-z0-9-]{0,23}$/.test(saved.provider)) {
-        next.provider = saved.provider
+        // 旧默认引擎 auto 不再使用：强制默认 DeepSeek TTS（deepseek 不可用时 activeProvider 会回退可用引擎）
+        next.provider = saved.provider === 'auto' ? 'deepseek' : saved.provider
       }
       if (typeof saved.speed === 'number') next.speed = clampSpeed(saved.speed)
       else if (typeof saved.rate === 'number') {
