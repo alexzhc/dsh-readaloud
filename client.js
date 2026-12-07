@@ -939,7 +939,6 @@ window.__ModuleLoader__.load({
       const voices = providerVoices(current)
       const voiceHint = (voices.find((voice) => voice.id === current.voice) || voices[0] || { hint: '' }).hint
       const providers = usableProviders(current)
-      const [more, setMore] = useState(false)
       const [copiedAsk, setCopiedAsk] = useState('')
       const copyAsk = (key, value) => {
         const done = () => {
@@ -1133,20 +1132,8 @@ window.__ModuleLoader__.load({
           ),
         ),
         h(
-          'button',
-          {
-            type: 'button',
-            className: 'dsr-more-toggle',
-            'aria-expanded': more,
-            onClick: () => setMore((value) => !value),
-          },
-          h('span', null, more ? '收起' : '更多设置'),
-          h('span', { className: 'dsr-more-caret' }, more ? '⌃' : '⌄'),
-        ),
-        more
-          ? h(
-              'div',
-              { className: 'dsr-more' },
+          'div',
+          { className: 'dsr-more' },
               ...readingRows(),
               h(
                 'div',
@@ -1176,8 +1163,7 @@ window.__ModuleLoader__.load({
                   copiedAsk === 'debug' ? '已复制' : '开新会话设置',
                 ),
               ),
-            )
-          : null,
+            ),
         state.error ? h('div', { className: 'dsr-error', role: 'status' }, state.error) : null,
       )
     }
