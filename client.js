@@ -407,7 +407,7 @@ window.__ModuleLoader__.load({
         texts.set(final.messageId, text)
         if (data.status === 'running') continue
         const time = typeof data.time === 'number' ? data.time : 0
-        if (!latest || time >= latest.time) latest = { messageId: final.messageId, time, text }
+        if (!latest || time >= latest.time) latest = { messageId: final.messageId, time, text, status: data.status }
       }
       if (!latest) {
         const legacy = legacyNodes(snapshot)
@@ -805,6 +805,7 @@ window.__ModuleLoader__.load({
         return latest ? `${latest.messageId}\u0000${latest.time}` : ''
       })
       const latestText = useChat((snapshot) => latestAnswer(snapshot)?.text || '')
+      const latestStatus = useChat((snapshot) => latestAnswer(snapshot)?.status || '')
       const state = useChannel('engine')
       const current = useChannel('settings')
       const busy = state.messageId === props.messageId && (state.status === 'preparing' || state.status === 'playing')
@@ -820,6 +821,8 @@ window.__ModuleLoader__.load({
       }, [isLatest])
       useEffect(() => {
         if (!isLatest || !current.auto || !latestKey) return
+        // 对话被强行中断（点停止/中止生成）时回答不完整，不朗读。
+        if (latestStatus === 'interrupted') return
         const messageId = latestKey.split('\u0000')[0]
         if (!messageId) return
         const time = Number(latestKey.split('\u0000')[1])
@@ -830,13 +833,19 @@ window.__ModuleLoader__.load({
         spoken.add(messageId)
         autoTargetId = messageId
         if (latestText) void speak(messageId, latestText)
-      }, [isLatest, current.auto, latestKey, latestText])
+      }, [isLatest, current.auto, latestKey, latestText, latestStatus])
       useEffect(() => {
         if (!state.error) return undefined
         const timer = window.setTimeout(() => updateEngine({ error: '' }), 9000)
         return () => window.clearTimeout(timer)
       }, [state.error])
-      const label = busy ? '停止朗读' : text ? '朗读这条回答' : '这条回答没有可朗读的文字'
+      const label = busy
+        ? '暂停朗读'
+        : text
+          ? 待续快照匹配(props.messageId)
+            ? '继续朗读'
+            : '朗读这条回答'
+          : '这条回答没有可朗读的文字'
       // The host renders the branch button AFTER the whole assistant-actions slot,
       // so no slot order can put us behind it. Move our own node into a holder that
       // sits between the branch button and the clock instead.
