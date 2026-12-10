@@ -1345,7 +1345,7 @@ window.__ModuleLoader__.load({
             return undefined
           }
         })
-        // 设置页导航图标：麦克风（覆盖 navIcon 的默认齿轮）
+        // 设置页导航图标：喇叭（朗读=播放声音，覆盖 navIcon 的默认齿轮）
         ctx.slots.inject('settings.section.icon', () => {
           try {
             return ctx.slots.register(
@@ -1364,9 +1364,9 @@ window.__ModuleLoader__.load({
                     strokeLinejoin: 'round',
                     'aria-hidden': 'true',
                   },
-                  h('path', { d: 'M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z' }),
-                  h('path', { d: 'M19 10v2a7 7 0 0 1-14 0v-2' }),
-                  h('path', { d: 'M12 19v3' }),
+                  h('path', { d: 'M11 5 6 9H2v6h4l5 4V5z' }),
+                  h('path', { d: 'M15.54 8.46a5 5 0 0 1 0 7.07' }),
+                  h('path', { d: 'M19.07 4.93a10 10 0 0 1 0 14.14' }),
                 ),
             )
           } catch {
